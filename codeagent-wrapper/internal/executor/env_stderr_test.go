@@ -144,3 +144,52 @@ func TestEnvInjection_LogsToStderrAndMasksKey(t *testing.T) {
 		t.Fatalf("stderr missing CLAUDE_CODE_TMPDIR log; stderr=%q", got)
 	}
 }
+
+func TestEnvInjection_DeepseekUsesBackendConfigAndDropsAuthToken(t *testing.T) {
+	tmpDir := t.TempDir()
+	configDir := filepath.Join(tmpDir, ".codeagent")
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	models := `{"backends": {"deepseek": {"base_url": "https://deepseek.example", "api_key": "sk-deepseek-test"}}}`
+	if err := os.WriteFile(filepath.Join(configDir, "models.json"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("USERPROFILE", tmpDir)
+	config.ResetModelsConfigCacheForTest()
+	defer config.ResetModelsConfigCacheForTest()
+
+	oldStderr := os.Stderr
+	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stderr = devNull
+	defer func() { os.Stderr = oldStderr; _ = devNull.Close() }()
+
+	var cmd *fakeCmd
+	restoreRunner := SetNewCommandRunner(func(ctx context.Context, name string, args ...string) CommandRunner {
+		// Simulate a parent Claude session token that must not reach the worker.
+		cmd = &fakeCmd{env: map[string]string{"ANTHROPIC_AUTH_TOKEN": "parent-token"}}
+		return cmd
+	})
+	defer restoreRunner()
+
+	_ = RunCodexTaskWithContext(context.Background(),
+		TaskSpec{Task: "hi", WorkDir: ".", Backend: "deepseek"},
+		nil, "claude", nil, nil, false, false, 1)
+
+	if cmd == nil {
+		t.Fatal("command was not created")
+	}
+	if cmd.env["ANTHROPIC_BASE_URL"] != "https://deepseek.example" || cmd.env["ANTHROPIC_API_KEY"] != "sk-deepseek-test" {
+		t.Fatalf("deepseek backend config not injected: %v", cmd.env)
+	}
+	if _, ok := cmd.env["ANTHROPIC_AUTH_TOKEN"]; ok {
+		t.Fatal("inherited ANTHROPIC_AUTH_TOKEN must be removed for deepseek")
+	}
+	if cmd.env["CLAUDE_CODE_TMPDIR"] == "" {
+		t.Fatal("nested claude CLI must get an isolated CLAUDE_CODE_TMPDIR")
+	}
+}

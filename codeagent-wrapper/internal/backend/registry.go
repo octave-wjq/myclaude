@@ -8,6 +8,7 @@ import (
 var registry = map[string]Backend{
 	"codex":    CodexBackend{},
 	"claude":   ClaudeBackend{},
+	"deepseek": DeepseekBackend{},
 	"gemini":   GeminiBackend{},
 	"grok":     GrokBackend{},
 	"opencode": OpencodeBackend{},

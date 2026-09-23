@@ -15,7 +15,7 @@ func TestGrokBackend(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
 	t.Setenv("GROK_MAX_RETRIES", "")
-	if len(Registry()) != 5 {
+	if len(Registry()) != 6 {
 		t.Fatal("all existing backends must remain registered")
 	}
 	if fallback, err := Select(""); err != nil || fallback.Name() != "codex" {

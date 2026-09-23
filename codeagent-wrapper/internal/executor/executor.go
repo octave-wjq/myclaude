@@ -1114,6 +1114,13 @@ func RunCodexTaskWithContext(parentCtx context.Context, taskSpec TaskSpec, backe
 		}
 	}
 
+	// DeepSeek authenticates strictly via the injected ANTHROPIC_API_KEY; an
+	// inherited ANTHROPIC_AUTH_TOKEN (e.g. from the parent Claude session) would
+	// take precedence and send the request with the wrong credentials.
+	if cfg.Backend == "deepseek" {
+		cmd.UnsetEnv("ANTHROPIC_AUTH_TOKEN")
+	}
+
 	injectTempEnv(cmd)
 
 	if commandName == "claude" {

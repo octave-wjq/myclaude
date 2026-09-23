@@ -4,6 +4,7 @@
   "backends": {
     "codex": { "api_key": "" },
     "claude": { "api_key": "" },
+    "deepseek": { "base_url": "", "api_key": "" },
     "gemini": { "api_key": "" },
     "opencode": { "api_key": "" }
   },

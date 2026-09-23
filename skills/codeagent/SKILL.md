@@ -13,7 +13,7 @@ Implement the requested change within the specified files, preserve unrelated ed
 TASK
 ```
 
-Default worker: Grok 4.6, xhigh reasoning effort. Use `--reasoning-effort low`, `medium` or `high` for an explicit override. Explicit `--backend codex|claude|gemini|opencode` remains available; do not silently switch after failure.
+Default worker: Grok 4.6, xhigh reasoning effort. Use `--reasoning-effort low`, `medium` or `high` for an explicit override. Explicit `--backend codex|claude|deepseek|gemini|opencode` remains available (`deepseek` runs DeepSeek V4 Pro through the Claude Code CLI; configure `backends.deepseek.base_url`/`api_key` in `~/.codeagent/models.json`); do not silently switch after failure.
 
 Resume related work with `codeagent-wrapper --backend grok resume SESSION_ID - /absolute/project`, passing the follow-up through stdin. Reuse the session only for related work.
 
