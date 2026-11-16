@@ -11,8 +11,11 @@ import (
 )
 
 type BackendConfig struct {
-	BaseURL string `json:"base_url,omitempty"`
-	APIKey  string `json:"api_key,omitempty"`
+	BaseURL         string `json:"base_url,omitempty"`
+	APIKey          string `json:"api_key,omitempty"`
+	Model           string `json:"model,omitempty"`
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	SmallModel      string `json:"small_model,omitempty"`
 }
 
 type AgentModelConfig struct {
@@ -153,12 +156,25 @@ func LoadDynamicAgent(name string) (AgentModelConfig, bool) {
 }
 
 func ResolveBackendConfig(backendName string) (baseURL, apiKey string) {
+	resolved := LookupBackendConfig(backendName)
+	return resolved.BaseURL, resolved.APIKey
+}
+
+// LookupBackendConfig reads backends.<name> from the models config. The path
+// follows the same ~/.codeagent/models.json resolution as base_url and api_key.
+// --config selects the viper config file and does not replace this path.
+func LookupBackendConfig(backendName string) BackendConfig {
 	cfg, err := modelsConfig()
 	if err != nil || cfg == nil {
-		return "", ""
+		return BackendConfig{}
 	}
 	resolved := resolveBackendConfig(cfg, backendName)
-	return strings.TrimSpace(resolved.BaseURL), strings.TrimSpace(resolved.APIKey)
+	resolved.BaseURL = strings.TrimSpace(resolved.BaseURL)
+	resolved.APIKey = strings.TrimSpace(resolved.APIKey)
+	resolved.Model = strings.TrimSpace(resolved.Model)
+	resolved.ReasoningEffort = strings.TrimSpace(resolved.ReasoningEffort)
+	resolved.SmallModel = strings.TrimSpace(resolved.SmallModel)
+	return resolved
 }
 
 func resolveBackendConfig(cfg *ModelsConfig, backendName string) BackendConfig {

@@ -34,8 +34,6 @@ func BuildParallelInput(cmd *cobra.Command, opts *Options, v *viper.Viper, deps 
 		if model == "" {
 			return runtaskset.BuildInput{}, fmt.Errorf("--model flag requires a value")
 		}
-	} else {
-		model = strings.TrimSpace(v.GetString("model"))
 	}
 
 	summaryOnly := !opts.FullOutput

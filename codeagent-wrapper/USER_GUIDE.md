@@ -49,16 +49,29 @@ EOF
 | `--backend <name>` | Select backend (codex/claude/deepseek/gemini/grok/opencode) |
 | `--model <name>` | Override model for this invocation |
 | `--agent <name>` | Agent preset name (from ~/.codeagent/models.json) |
-| `--config <path>` | Path to models.json config file |
+| `--config <path>` | Viper config file (default: `$HOME/.codeagent/config.*`). This does not replace `~/.codeagent/models.json` |
 | `--cleanup` | Clean up historical log files and exit |
 | `--worktree` | Execute in a new git worktree (auto-generates task ID) |
 | `--skills <names>` | Comma-separated skill names for spec injection |
 | `--prompt-file <path>` | Read prompt from file |
-| `--reasoning-effort <level>` | Set reasoning effort (low/medium/high) |
+| `--reasoning-effort <level>` | Reasoning effort passed through when set |
 | `--skip-permissions` | Skip permission prompts |
 | `--parallel` | Enable parallel task execution |
 | `--full-output` | Show full output in parallel mode |
 | `--version`, `-v` | Print version and exit |
+
+### Model and reasoning effort
+
+The wrapper does not ship a built-in model name or reasoning effort. Each backend resolves them in order:
+
+1. `--model` / `--reasoning-effort`, or the explicit `model` / `reasoning` on an agent preset
+2. `CODEAGENT_<BACKEND>_MODEL` and `CODEAGENT_<BACKEND>_REASONING_EFFORT` (`BACKEND` is uppercase, such as `CODEAGENT_GROK_MODEL`). DeepSeek also reads `CODEAGENT_DEEPSEEK_SMALL_MODEL`
+3. `backends.<backend>.model`, `backends.<backend>.reasoning_effort`, and `backends.deepseek.small_model` in `~/.codeagent/models.json`, read the same way as `base_url` / `api_key`. `--config` overrides the viper config path only
+4. An empty model omits `--model` so the underlying CLI keeps its own default. An empty reasoning effort omits `--reasoning-effort`. DeepSeek instead returns `deepseek backend requires model: set --model, CODEAGENT_DEEPSEEK_MODEL or backends.deepseek.model` when both the main model and `small_model` are unset. An unset `small_model` falls back to the main model
+
+```json
+"backends": { "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" }, "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" } }
+```
 
 ### Backend Selection
 

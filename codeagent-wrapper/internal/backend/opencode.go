@@ -1,8 +1,6 @@
 package backend
 
 import (
-	"strings"
-
 	config "codeagent-wrapper/internal/config"
 )
 
@@ -14,7 +12,12 @@ func (OpencodeBackend) Env(baseURL, apiKey string) map[string]string { return ni
 func (OpencodeBackend) BuildArgs(cfg *config.Config, targetArg string) []string {
 	args := []string{"run"}
 	if cfg != nil {
-		if model := strings.TrimSpace(cfg.Model); model != "" {
+		model, _, err := modelAndEffort("opencode", cfg)
+		if err != nil {
+			logErrorFn(err.Error())
+			return nil
+		}
+		if model != "" {
 			args = append(args, "-m", model)
 		}
 		if cfg.Mode == "resume" && cfg.SessionID != "" {

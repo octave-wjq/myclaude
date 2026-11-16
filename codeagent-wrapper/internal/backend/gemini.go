@@ -88,7 +88,12 @@ func buildGeminiArgs(cfg *config.Config, targetArg string) []string {
 	}
 	args := []string{"-o", "stream-json", "-y"}
 
-	if model := strings.TrimSpace(cfg.Model); model != "" {
+	model, _, err := modelAndEffort("gemini", cfg)
+	if err != nil {
+		logErrorFn(err.Error())
+		return nil
+	}
+	if model != "" {
 		args = append(args, "-m", model)
 	}
 

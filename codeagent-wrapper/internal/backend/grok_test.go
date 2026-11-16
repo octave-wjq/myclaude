@@ -98,12 +98,19 @@ func TestGrokArgs(t *testing.T) {
 		want   []string
 		forbid []string
 	}{
-		{"defaults", config.Config{}, "do work", []string{"--model grok-4.6", "--reasoning-effort xhigh", "-p do work", "--no-subagents", "--no-plan", "--permission-mode auto", "--output-format streaming-messages-json"}, []string{"--permission-mode bypassPermissions", "--resume", "--prompt-file"}},
-		{"stdin", config.Config{WorkDir: "/tmp/path with spaces"}, "-", []string{"--prompt-file /dev/stdin", "--cwd /tmp/path with spaces"}, []string{"-p -"}},
+		{"defaults", config.Config{}, "do work", []string{"-p do work", "--no-subagents", "--no-plan", "--permission-mode auto", "--output-format streaming-messages-json"}, []string{"--model", "--reasoning-effort", "--permission-mode bypassPermissions", "--resume", "--prompt-file"}},
+		{"stdin", config.Config{WorkDir: "/tmp/path with spaces"}, "-", []string{"--prompt-file /dev/stdin", "--cwd /tmp/path with spaces"}, []string{"-p -", "--model", "--reasoning-effort"}},
 		{"resume", config.Config{Mode: "resume", SessionID: "session-1", Model: " grok-4.5 ", ReasoningEffort: " medium ", SkipPermissions: true, AllowedTools: []string{"read_file", "grep"}, DisallowedTools: []string{"write", "web_search"}}, "follow up", []string{"-r session-1", "--model grok-4.5", "--reasoning-effort medium", "--permission-mode bypassPermissions", "--allow read_file --allow grep", "--deny write --deny web_search"}, nil},
-		{"yolo", config.Config{Yolo: true}, "task", []string{"--permission-mode bypassPermissions"}, nil},
+		{"yolo", config.Config{Yolo: true}, "task", []string{"--permission-mode bypassPermissions"}, []string{"--model", "--reasoning-effort"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("CODEAGENT_GROK_MODEL", "")
+			t.Setenv("CODEAGENT_GROK_REASONING_EFFORT", "")
+			config.ResetModelsConfigCacheForTest()
+			t.Cleanup(config.ResetModelsConfigCacheForTest)
 			t.Setenv("CODEAGENT_SKIP_PERMISSIONS", "false")
 			args := (GrokBackend{}).BuildArgs(&tc.cfg, tc.prompt)
 			joined := strings.Join(args, " ")

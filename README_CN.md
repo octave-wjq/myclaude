@@ -12,7 +12,7 @@
 npx --yes github:octave-wjq/myclaude
 ```
 
-本 fork 默认安装轻量 codeagent worker：Claude 编排，Grok 4.6 执行实现和测试，xhigh 推理、auto 权限、最多 3 个并发任务。使用当前 Grok 的 `streaming-messages-json` 协议，禁止 worker 再编排其他代理。codeagent 是 CLI，通过 shell 调用，无需额外 MCP 服务。
+本 fork 默认安装轻量 codeagent worker：Claude 编排，由配置好的 worker 执行实现和测试，auto 权限、最多 3 个并发任务。使用当前 Grok 的 `streaming-messages-json` 协议，禁止 worker 再编排其他代理。codeagent 是 CLI，通过 shell 调用，无需额外 MCP 服务。
 
 **已经安装过 myclaude 的机器也运行同一条命令**，无需先卸载；`--update` 等效。安装器会覆盖旧二进制、Claude/共享 codeagent skill 和内置 worker 默认值，并维护 CLAUDE.md 中专属区块。保留 Claude settings、后端凭据、自定义代理及其他指令。每次更新前备份到 `~/.codeagent/backups/`，写入失败自动回滚；安装器不重新安装大型框架或全局 hooks。
 
@@ -20,7 +20,7 @@ npx --yes github:octave-wjq/myclaude
 
 默认下载与 npm 包版本一致的 Release 二进制，验证 SHA256 和版本后再覆盖。首次发布尚未提供资产或需要本地构建时，可运行 `npx --yes github:octave-wjq/myclaude --build-from-source`（另需 Go 1.25+）。固定版本：`npx --yes github:octave-wjq/myclaude#v6.8.6`。存在非 JSON 的 `~/.codeagent/config.*` 时请先迁移为 config.json，安装器会明确报错，不覆盖冲突配置。
 
-Grok 的网络错误默认最多重试一次，可通过 `GROK_MAX_RETRIES` 显式覆盖；模型默认仍为 Grok 4.6 / xhigh。若机器安装了 `~/.grok/bin/grok-proxy-wrapper`，codeagent 会直接使用它，避免旧 Claude 会话的 PATH 绕过代理。该脚本由本机维护，安装器保留它；HTTP/SOCKS 的协议必须与监听端口对应。任务停滞时检查 `~/.grok/logs/unified.jsonl` 和代理节点日志，连接重试不能当作模型思考耗时。
+Grok 的网络错误默认最多重试一次，可通过 `GROK_MAX_RETRIES` 显式覆盖。wrapper 不再内置模型名或推理强度。每个后端的解析顺序是：`--model` / `--reasoning-effort`（或 agent 预设里写明的 `model` / `reasoning`），然后是 `CODEAGENT_<BACKEND>_MODEL` 与 `CODEAGENT_<BACKEND>_REASONING_EFFORT`（例如 `CODEAGENT_GROK_MODEL`；DeepSeek 另有 `CODEAGENT_DEEPSEEK_SMALL_MODEL`），然后是 `~/.codeagent/models.json` 里的 `backends.<backend>.model`、`backends.<backend>.reasoning_effort` 和 `backends.deepseek.small_model`。`--config` 只覆盖 viper 配置文件；models.json 与现有 `base_url` / `api_key` 使用同一路径。两者都为空时不传 `--model` 和 `--reasoning-effort`。DeepSeek 在主模型和 `small_model` 都未配置时返回 `deepseek backend requires model: set --model, CODEAGENT_DEEPSEEK_MODEL or backends.deepseek.model`；未配置 `small_model` 时回退为主模型。示例：`"backends": { "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" }, "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" } }`。若机器安装了 `~/.grok/bin/grok-proxy-wrapper`，codeagent 会直接使用它，避免旧 Claude 会话的 PATH 绕过代理。该脚本由本机维护，安装器保留它；HTTP/SOCKS 的协议必须与监听端口对应。任务停滞时检查 `~/.grok/logs/unified.jsonl` 和代理节点日志，连接重试不能当作模型思考耗时。
 
 以下原版模块为可选功能：运行 `npx --yes github:octave-wjq/myclaude --legacy` 打开原菜单。默认更新不会删除已有的其他模块；可按需用原卸载命令移除。Grok 整链已在 macOS 验证；Release 提供六个平台资产，Windows 的 `/dev/stdin` 管道兼容性尚未验证，建议 Windows 使用 WSL。
 

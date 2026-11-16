@@ -59,7 +59,7 @@ func TestBuildParallelInputFallsBackToViper(t *testing.T) {
 		t.Fatalf("BuildParallelInput() error = %v", err)
 	}
 
-	if got.BackendName != "gemini" || got.Model != "pro" || got.OutputPath != "parallel.json" || got.SummaryOnly || !got.SkipPermissions || got.MaxWorkers != 10 {
+	if got.BackendName != "gemini" || got.Model != "" || got.OutputPath != "parallel.json" || got.SummaryOnly || !got.SkipPermissions || got.MaxWorkers != 10 {
 		t.Fatalf("BuildParallelInput() = %#v", got)
 	}
 }

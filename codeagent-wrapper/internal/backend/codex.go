@@ -52,11 +52,15 @@ func BuildCodexArgs(cfg *config.Config, targetArg string) []string {
 		args = append(args, "--dangerously-bypass-approvals-and-sandbox")
 	}
 
-	if model := strings.TrimSpace(cfg.Model); model != "" {
+	model, reasoningEffort, err := modelAndEffort("codex", cfg)
+	if err != nil {
+		logErrorFn(err.Error())
+		return nil
+	}
+	if model != "" {
 		args = append(args, "--model", model)
 	}
-
-	if reasoningEffort := strings.TrimSpace(cfg.ReasoningEffort); reasoningEffort != "" {
+	if reasoningEffort != "" {
 		args = append(args, "-c", "model_reasoning_effort="+reasoningEffort)
 	}
 

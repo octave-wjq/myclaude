@@ -123,7 +123,12 @@ func buildClaudeArgs(cfg *config.Config, targetArg string) []string {
 	// This ensures a clean execution environment without CLAUDE.md or skills that would trigger codeagent
 	// args = append(args, "--setting-sources", "")
 
-	if model := strings.TrimSpace(cfg.Model); model != "" {
+	model, _, err := modelAndEffort("claude", cfg)
+	if err != nil {
+		logErrorFn(err.Error())
+		return nil
+	}
+	if model != "" {
 		args = append(args, "--model", model)
 	}
 

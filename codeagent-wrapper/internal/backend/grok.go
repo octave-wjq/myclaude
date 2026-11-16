@@ -67,15 +67,17 @@ func buildGrokArgs(cfg *config.Config, targetArg string) []string {
 		args = append(args, "--permission-mode", "auto")
 	}
 
-	model := strings.TrimSpace(cfg.Model)
-	if model == "" {
-		model = "grok-4.6"
+	model, effort, err := modelAndEffort("grok", cfg)
+	if err != nil {
+		logErrorFn(err.Error())
+		return nil
 	}
-	effort := strings.TrimSpace(cfg.ReasoningEffort)
-	if effort == "" {
-		effort = "xhigh"
+	if model != "" {
+		args = append(args, "--model", model)
 	}
-	args = append(args, "--model", model, "--reasoning-effort", effort)
+	if effort != "" {
+		args = append(args, "--reasoning-effort", effort)
+	}
 	if cfg.WorkDir != "" {
 		args = append(args, "--cwd", cfg.WorkDir)
 	}

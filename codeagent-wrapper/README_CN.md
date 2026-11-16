@@ -17,7 +17,7 @@
 - **技能自动注入**：`--skills` 手动指定，或根据项目技术栈自动检测（Go/Rust/Python/Node.js/Vue）并注入对应技能规范
 - **Git Worktree 隔离**：`--worktree` 在独立 git worktree 中执行任务，自动生成 task_id 和分支
 - **并行执行**：`--parallel` 从 stdin 读取多任务配置，支持依赖拓扑并发执行，带结构化摘要报告；默认 worker 上限为 10，可配置
-- **后端配置**：`models.json` 的 `backends` 节支持 per-backend 的 `base_url` / `api_key` 注入
+- **后端配置**：`models.json` 的 `backends` 提供每个后端的 `base_url`、`api_key`、`model`、`reasoning_effort`，DeepSeek 另有 `small_model`
 - **Claude 工具控制**：`allowed_tools` / `disallowed_tools` 限制 Claude 后端可用工具
 - **Stderr 降噪**：自动过滤 Gemini 和 Codex 后端的噪声 stderr 输出
 - **日志清理**：`codeagent-wrapper cleanup` 清理旧日志（日志写入系统临时目录）
@@ -156,11 +156,23 @@ EOF
 
 ```yaml
 backend: codex
-model: gpt-4.1
 skip-permissions: false
 ```
 
-也可以通过 `--config /path/to/config.yaml` 显式指定。
+也可以通过 `--config /path/to/config.yaml` 显式指定。该文件不决定模型。模型与推理强度按下面的顺序解析。
+
+### 模型与推理强度
+
+每个后端按同一顺序解析模型和推理强度：
+
+1. `--model` / `--reasoning-effort`，或 agent 预设里写明的 `model` / `reasoning`
+2. `CODEAGENT_<BACKEND>_MODEL` 与 `CODEAGENT_<BACKEND>_REASONING_EFFORT`（`BACKEND` 为大写，例如 `CODEAGENT_GROK_MODEL`）。DeepSeek 另读 `CODEAGENT_DEEPSEEK_SMALL_MODEL`
+3. `~/.codeagent/models.json` 中的 `backends.<backend>.model`、`backends.<backend>.reasoning_effort`、`backends.deepseek.small_model`（与 `base_url` / `api_key` 同一文件、同一路径）。`--config` 只覆盖上面的 viper 配置文件
+4. 模型为空时不传 `--model`，由底层 CLI 使用自己的默认值；推理强度为空时不传 `--reasoning-effort`。DeepSeek 例外：主模型和 `small_model` 都未配置时返回 `deepseek backend requires model: set --model, CODEAGENT_DEEPSEEK_MODEL or backends.deepseek.model`。未配置 `small_model` 时回退为主模型
+
+```json
+"backends": { "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" }, "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" } }
+```
 
 ### 环境变量（`CODEAGENT_*`）
 
@@ -169,10 +181,11 @@ skip-permissions: false
 | 变量 | 说明 |
 |------|------|
 | `CODEAGENT_BACKEND` | 后端名（codex/claude/deepseek/gemini/grok/opencode） |
-| `CODEAGENT_MODEL` | 模型名 |
+| `CODEAGENT_<BACKEND>_MODEL` | 该后端的模型，例如 `CODEAGENT_GROK_MODEL` |
+| `CODEAGENT_<BACKEND>_REASONING_EFFORT` | 该后端的推理强度，例如 `CODEAGENT_GROK_REASONING_EFFORT` |
+| `CODEAGENT_DEEPSEEK_SMALL_MODEL` | DeepSeek 小/快模型；未设置时回退到 DeepSeek 主模型 |
 | `CODEAGENT_AGENT` | Agent 预设名 |
 | `CODEAGENT_PROMPT_FILE` | Prompt 文件路径 |
-| `CODEAGENT_REASONING_EFFORT` | 推理力度 |
 | `CODEAGENT_SKIP_PERMISSIONS` | 跳过权限提示（默认 true；设 `false` 关闭） |
 | `CODEAGENT_FULL_OUTPUT` | 并行模式完整输出 |
 | `CODEAGENT_MAX_PARALLEL_WORKERS` | 并行 worker 数（默认 10，`0`=不限制，上限 100） |
@@ -188,7 +201,9 @@ skip-permissions: false
   "default_model": "gpt-4.1",
   "backends": {
     "codex": { "api_key": "..." },
-    "claude": { "base_url": "http://localhost:23001", "api_key": "..." }
+    "claude": { "base_url": "http://localhost:23001", "api_key": "..." },
+    "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" },
+    "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" }
   },
   "agents": {
     "develop": {
@@ -232,7 +247,7 @@ skip-permissions: false
 |------|----------|------|
 | `codex` | `codex e ...` | 默认添加 `--dangerously-bypass-approvals-and-sandbox`；设 `CODEX_BYPASS_SANDBOX=false` 关闭 |
 | `claude` | `claude -p ... --output-format stream-json` | 默认跳过权限并禁用 setting-sources 防止递归；设 `CODEAGENT_SKIP_PERMISSIONS=false` 开启权限；自动读取 `~/.claude/settings.json` 中的 env 和 model |
-| `deepseek` | `claude -p --bare --setting-sources project,local --model deepseek-v4-pro ...` | 通过 Claude Code CLI 调用 Anthropic 兼容接口上的 DeepSeek；在 `~/.codeagent/models.json` 的 `backends.deepseek` 配置 `base_url`/`api_key`；会移除继承的 `ANTHROPIC_AUTH_TOKEN`；`--model` 可覆盖默认的 `deepseek-v4-pro` |
+| `deepseek` | `claude -p --bare --setting-sources project,local --model <model> ...` | 通过 Claude Code CLI 调用 Anthropic 兼容接口上的 DeepSeek；在 `~/.codeagent/models.json` 的 `backends.deepseek` 配置 `base_url` / `api_key` / `model` / `small_model`；会移除继承的 `ANTHROPIC_AUTH_TOKEN`；主模型和 `small_model` 都未配置时拒绝启动 |
 | `gemini` | `gemini -o stream-json -y ...` | 自动从 `~/.gemini/.env` 加载环境变量（GEMINI_API_KEY, GEMINI_MODEL 等） |
 | `grok` | `grok --output-format streaming-json -p ...` | 通过 `grok login`（OAuth）认证；默认追加 `--permission-mode bypassPermissions`，设 `CODEAGENT_SKIP_PERMISSIONS=false` 可关闭；可选 `XAI_BASE_URL`/`XAI_API_KEY` |
 | `opencode` | `opencode run --format json` | — |

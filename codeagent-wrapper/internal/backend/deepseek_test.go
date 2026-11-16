@@ -21,12 +21,18 @@ func TestDeepseekBackendRegistration(t *testing.T) {
 }
 
 func TestDeepseekBackendEnv(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CODEAGENT_DEEPSEEK_MODEL", "")
+	t.Setenv("CODEAGENT_DEEPSEEK_SMALL_MODEL", "")
+	config.ResetModelsConfigCacheForTest()
+	t.Cleanup(config.ResetModelsConfigCacheForTest)
+
 	b := DeepseekBackend{}
 	base := map[string]string{
 		"CODEAGENT_WORKER":                         "1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-		"ANTHROPIC_DEFAULT_HAIKU_MODEL":            DeepseekSmallModel,
-		"ANTHROPIC_SMALL_FAST_MODEL":               DeepseekSmallModel,
 	}
 	if got := b.Env("", ""); !reflect.DeepEqual(got, base) {
 		t.Fatalf("empty config env: %v", got)
@@ -38,25 +44,41 @@ func TestDeepseekBackendEnv(t *testing.T) {
 	if _, ok := got["ANTHROPIC_AUTH_TOKEN"]; ok {
 		t.Fatal("deepseek must authenticate via ANTHROPIC_API_KEY only")
 	}
+	if _, ok := got["ANTHROPIC_DEFAULT_HAIKU_MODEL"]; ok {
+		t.Fatal("unset small model must not invent a model name")
+	}
+
+	withModel := b.EnvWithModel("", "", "main-model")
+	if withModel["ANTHROPIC_DEFAULT_HAIKU_MODEL"] != "main-model" || withModel["ANTHROPIC_SMALL_FAST_MODEL"] != "main-model" {
+		t.Fatalf("small model should fall back to the explicit main model: %v", withModel)
+	}
 }
 
 func TestDeepseekBuildArgs(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CODEAGENT_DEEPSEEK_MODEL", "")
+	t.Setenv("CODEAGENT_DEEPSEEK_SMALL_MODEL", "")
+	config.ResetModelsConfigCacheForTest()
+	t.Cleanup(config.ResetModelsConfigCacheForTest)
+
 	t.Setenv("CODEAGENT_SKIP_PERMISSIONS", "false")
 	cfg := &config.Config{Mode: "new", WorkDir: "/repo"}
-	want := []string{"-p", "--bare", "--setting-sources", "project,local",
-		"--model", DeepseekDefaultModel, "--append-system-prompt", DeepseekWorkerRules,
-		"--output-format", "stream-json", "--verbose", "-"}
-	if got := buildDeepseekArgs(cfg, "-"); !reflect.DeepEqual(got, want) {
-		t.Fatalf("default args:\n got %v\nwant %v", got, want)
+	if _, _, err := ResolveModelConfig("deepseek", "", ""); err == nil || err.Error() != DeepseekModelRequiredError {
+		t.Fatalf("missing model error = %v", err)
+	}
+	if got := buildDeepseekArgs(cfg, "-"); got != nil {
+		t.Fatalf("unconfigured deepseek args = %v, want nil", got)
 	}
 
 	t.Setenv("CODEAGENT_SKIP_PERMISSIONS", "")
 	cfg = &config.Config{
-		Mode: "resume", SessionID: "sid-1", Model: " deepseek-v4-flash ",
+		Mode: "resume", SessionID: "sid-1", Model: " deepseek-flash ",
 		AllowedTools: []string{"Read"}, DisallowedTools: []string{"Bash"},
 	}
-	want = []string{"-p", "--bare", "--setting-sources", "project,local", "--dangerously-skip-permissions",
-		"--model", "deepseek-v4-flash", "--append-system-prompt", DeepseekWorkerRules,
+	want := []string{"-p", "--bare", "--setting-sources", "project,local", "--dangerously-skip-permissions",
+		"--model", "deepseek-flash", "--append-system-prompt", DeepseekWorkerRules,
 		"-r", "sid-1", "--allowedTools", "Read", "--disallowedTools", "Bash",
 		"--output-format", "stream-json", "--verbose", "task"}
 	if got := (DeepseekBackend{}).BuildArgs(cfg, "task"); !reflect.DeepEqual(got, want) {

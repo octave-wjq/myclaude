@@ -73,6 +73,20 @@ func loadMinimalClaudeSettings() minimalClaudeSettings { return backend.LoadMini
 
 func loadGeminiEnv() map[string]string { return backend.LoadGeminiEnv() }
 
+func applyModelConfig(cfg *Config) error { return backend.ApplyModelConfig(cfg) }
+
+func callBackendEnv(b Backend, baseURL, apiKey, model string) map[string]string {
+	if b == nil {
+		return nil
+	}
+	if withModel, ok := b.(interface {
+		EnvWithModel(baseURL, apiKey, model string) map[string]string
+	}); ok {
+		return withModel.EnvWithModel(baseURL, apiKey, model)
+	}
+	return b.Env(baseURL, apiKey)
+}
+
 func NewLogger() (*Logger, error) { return ilogger.NewLogger() }
 
 func NewLoggerWithSuffix(suffix string) (*Logger, error) { return ilogger.NewLoggerWithSuffix(suffix) }
@@ -966,6 +980,12 @@ func RunCodexTaskWithContext(parentCtx context.Context, taskSpec TaskSpec, backe
 		return result
 	}
 
+	if err := applyModelConfig(cfg); err != nil {
+		result.ExitCode = 1
+		result.Error = err.Error()
+		return result
+	}
+
 	var fileEnv map[string]string
 	if cfg.Backend == "claude" {
 		settings := loadMinimalClaudeSettings()
@@ -1103,7 +1123,7 @@ func RunCodexTaskWithContext(parentCtx context.Context, taskSpec TaskSpec, backe
 				}
 			}
 		}
-		if injected := envBackend.Env(baseURL, apiKey); len(injected) > 0 {
+		if injected := callBackendEnv(envBackend, baseURL, apiKey, cfg.Model); len(injected) > 0 {
 			cmd.SetEnv(injected)
 			// Log injected env vars with masked API keys (to file and stderr)
 			for k, v := range injected {

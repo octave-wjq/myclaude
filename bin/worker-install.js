@@ -37,13 +37,13 @@ function workerDefaults(config, models) {
   const agents = { ...models.agents };
   for (const name of WORKERS) {
     if (name !== "work" && !agents[name]) continue;
-    agents[name] = { ...agents[name], backend: "grok", model: "grok-4.6", reasoning: "xhigh", yolo: false };
+    agents[name] = { ...agents[name], backend: "grok", model: "grok-4.7", reasoning: "xhigh", yolo: false };
   }
-  return [nextConfig, { ...models, default_backend: "grok", default_model: "grok-4.6", agents }];
+  return [nextConfig, { ...models, default_backend: "grok", default_model: "grok-4.7", agents }];
 }
 
 function managedInstructions(current, binary) {
-  const block = `${START}\n## Codeagent worker\nClaude orchestrates; delegate each bounded implementation AND its tests in one call to the codeagent skill. The installed command is ${JSON.stringify(binary)}. Default worker: Grok 4.6, xhigh effort, at most 3 concurrent workers. This setting replaces older myclaude worker defaults that selected Codex/gpt-5. Use an explicit backend only when requested. Workers execute directly and never delegate again. Preserve unrelated files; report actual tests and errors. Grok auto permission mode keeps safety checks.\n${END}`;
+  const block = `${START}\n## Codeagent worker\nClaude orchestrates; delegate each bounded implementation AND its tests in one call to the codeagent skill. The installed command is ${JSON.stringify(binary)}. Default worker: Grok 4.7, xhigh effort, at most 3 concurrent workers. This setting replaces older myclaude worker defaults that selected Codex/gpt-5. Use an explicit backend only when requested. Workers execute directly and never delegate again. Preserve unrelated files; report actual tests and errors. Grok auto permission mode keeps safety checks.\n${END}`;
   const begin = current.indexOf(START);
   const end = current.indexOf(END);
   if (begin < 0 && end < 0) return `${current.trimEnd()}\n\n${block}\n`.trimStart();
@@ -140,7 +140,7 @@ async function installWorker(options, overrides = {}) {
       }
       throw error;
     }
-    deps.log(`Installed ${tag}: ${targetBinary}\nDefault worker: Grok 4.6 (auto permissions, 3 workers).\nBackup: ${backup}\nEnsure ${path.dirname(targetBinary)} and the Grok CLI are in PATH. Run grok login on this machine before delegating work. Restart existing Claude/Codex sessions to reload skills.`);
+    deps.log(`Installed ${tag}: ${targetBinary}\nDefault worker: Grok 4.7 (auto permissions, 3 workers).\nBackup: ${backup}\nEnsure ${path.dirname(targetBinary)} and the Grok CLI are in PATH. Run grok login on this machine before delegating work. Restart existing Claude/Codex sessions to reload skills.`);
   } finally { await fs.rm(stage, { recursive: true, force: true }); }
 }
 

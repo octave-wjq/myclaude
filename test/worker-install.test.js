@@ -65,7 +65,7 @@ test("JSON validation and bounded defaults preserve custom data", () => {
 test("instruction block is idempotent and preserves surrounding content", () => {
   const first = worker.managedInstructions("Custom instructions\n", "/path with spaces/wrapper");
   assert.match(first, /Custom instructions/);
-  assert.match(first, /Grok 4.6, xhigh effort/);
+  assert.match(first, /Grok 4.7, xhigh effort/);
   assert.equal(worker.managedInstructions(first, "/path with spaces/wrapper"), first);
   assert.ok(worker.managedInstructions(first + "after", "/new/wrapper").endsWith("after"));
   for (const broken of ["<!-- myclaude-worker:start -->", "<!-- myclaude-worker:end -->", "<!-- myclaude-worker:end --><!-- myclaude-worker:start -->"]) assert.throws(() => worker.managedInstructions(broken, "x"), /Malformed/);
@@ -76,7 +76,7 @@ test("fresh installation validates, writes all targets and records backup manife
   await worker.installWorker(f.options, f.deps);
   assert.equal(await f.get(".claude/bin/codeagent-wrapper"), payload.toString());
   assert.equal(JSON.parse(await f.get(".codeagent/config.json")).backend, "grok");
-  assert.equal(JSON.parse(await f.get(".codeagent/models.json")).agents.work.model, "grok-4.6");
+  assert.equal(JSON.parse(await f.get(".codeagent/models.json")).agents.work.model, "grok-4.7");
   assert.equal(JSON.parse(await f.get(".codeagent/models.json")).agents.work.reasoning, "xhigh");
   assert.equal(await f.get(".claude/skills/codeagent/SKILL.md"), await f.get(".agents/skills/codeagent/SKILL.md"));
   const backups = await fs.readdir(f.file(".codeagent/backups"));

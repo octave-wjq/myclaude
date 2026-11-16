@@ -17,7 +17,7 @@ Entry point: `cmd/codeagent-wrapper/main.go` (binary: `codeagent-wrapper`).
 - **Skill auto-injection**: `--skills` for manual specification, or auto-detect from project tech stack (Go/Rust/Python/Node.js/Vue)
 - **Git worktree isolation**: `--worktree` executes tasks in an isolated git worktree with auto-generated task_id and branch
 - **Parallel execution**: `--parallel` reads multi-task config from stdin with dependency-aware topological concurrent execution and structured summary reports; default worker limit is 10 and configurable
-- **Backend config**: `backends` section in `models.json` supports per-backend `base_url` / `api_key` injection
+- **Backend config**: `backends` in `models.json` supplies per-backend `base_url`, `api_key`, `model`, `reasoning_effort`, and DeepSeek `small_model`
 - **Claude tool control**: `allowed_tools` / `disallowed_tools` to restrict available tools for Claude backend
 - **Stderr noise filtering**: Automatically filters noisy stderr output from Gemini and Codex backends
 - **Log cleanup**: `codeagent-wrapper cleanup` cleans old logs (logs written to system temp directory)
@@ -156,11 +156,23 @@ Example (YAML):
 
 ```yaml
 backend: codex
-model: gpt-4.1
 skip-permissions: false
 ```
 
-Can also be specified explicitly via `--config /path/to/config.yaml`.
+Can also be specified explicitly via `--config /path/to/config.yaml`. This file does not select the model. Model and reasoning effort are resolved separately, below.
+
+### Model and reasoning effort
+
+For every backend the wrapper resolves the model and reasoning effort in this order:
+
+1. `--model` / `--reasoning-effort`, or the explicit `model` / `reasoning` on an agent preset
+2. `CODEAGENT_<BACKEND>_MODEL` and `CODEAGENT_<BACKEND>_REASONING_EFFORT` (`BACKEND` is uppercase, for example `CODEAGENT_GROK_MODEL`). DeepSeek also reads `CODEAGENT_DEEPSEEK_SMALL_MODEL`
+3. `backends.<backend>.model`, `backends.<backend>.reasoning_effort`, and `backends.deepseek.small_model` in `~/.codeagent/models.json` (the same file and path as `base_url` / `api_key`). `--config` overrides only the viper file above
+4. When the model is empty the wrapper omits `--model` and the underlying CLI uses its own default. When reasoning effort is empty it omits `--reasoning-effort`. DeepSeek is the exception: if neither the main model nor `small_model` is configured it returns `deepseek backend requires model: set --model, CODEAGENT_DEEPSEEK_MODEL or backends.deepseek.model`. An unset `small_model` falls back to the main model
+
+```json
+"backends": { "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" }, "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" } }
+```
 
 ### Environment Variables (`CODEAGENT_*`)
 
@@ -169,10 +181,11 @@ Read via viper with automatic `-` to `_` mapping:
 | Variable | Description |
 |----------|-------------|
 | `CODEAGENT_BACKEND` | Backend name (codex/claude/deepseek/gemini/grok/opencode) |
-| `CODEAGENT_MODEL` | Model name |
+| `CODEAGENT_<BACKEND>_MODEL` | Model for that backend, for example `CODEAGENT_GROK_MODEL` |
+| `CODEAGENT_<BACKEND>_REASONING_EFFORT` | Reasoning effort for that backend, for example `CODEAGENT_GROK_REASONING_EFFORT` |
+| `CODEAGENT_DEEPSEEK_SMALL_MODEL` | DeepSeek small/fast model; falls back to the main DeepSeek model |
 | `CODEAGENT_AGENT` | Agent preset name |
 | `CODEAGENT_PROMPT_FILE` | Prompt file path |
-| `CODEAGENT_REASONING_EFFORT` | Reasoning effort |
 | `CODEAGENT_SKIP_PERMISSIONS` | Skip permission prompts (default true; set `false` to disable) |
 | `CODEAGENT_FULL_OUTPUT` | Full output in parallel mode |
 | `CODEAGENT_MAX_PARALLEL_WORKERS` | Parallel worker count (default 10, `0`=unlimited, max 100) |
@@ -188,7 +201,9 @@ Read via viper with automatic `-` to `_` mapping:
   "default_model": "gpt-4.1",
   "backends": {
     "codex": { "api_key": "..." },
-    "claude": { "base_url": "http://localhost:23001", "api_key": "..." }
+    "claude": { "base_url": "http://localhost:23001", "api_key": "..." },
+    "grok": { "model": "grok-4.7", "reasoning_effort": "xhigh" },
+    "deepseek": { "base_url": "...", "api_key": "...", "model": "deepseek-v4-pro", "small_model": "deepseek-flash" }
   },
   "agents": {
     "develop": {
@@ -232,7 +247,7 @@ This project does not embed model capabilities. It requires the corresponding CL
 |---------|---------|-------|
 | `codex` | `codex e ...` | Adds `--dangerously-bypass-approvals-and-sandbox` by default; set `CODEX_BYPASS_SANDBOX=false` to disable |
 | `claude` | `claude -p ... --output-format stream-json` | Skips permissions and disables setting-sources to prevent recursion; set `CODEAGENT_SKIP_PERMISSIONS=false` to enable prompts; auto-reads env and model from `~/.claude/settings.json` |
-| `deepseek` | `claude -p --bare --setting-sources project,local --model deepseek-v4-pro ...` | Runs DeepSeek through the Claude Code CLI against an Anthropic-compatible endpoint; set `backends.deepseek.base_url`/`api_key` in `~/.codeagent/models.json`; drops inherited `ANTHROPIC_AUTH_TOKEN`; `--model` overrides the default `deepseek-v4-pro` |
+| `deepseek` | `claude -p --bare --setting-sources project,local --model <model> ...` | Runs DeepSeek through the Claude Code CLI against an Anthropic-compatible endpoint; set `backends.deepseek.base_url` / `api_key` / `model` / `small_model` in `~/.codeagent/models.json`; drops inherited `ANTHROPIC_AUTH_TOKEN`; refuses to start when both the main model and `small_model` are unset |
 | `gemini` | `gemini -o stream-json -y ...` | Auto-loads env vars from `~/.gemini/.env` (GEMINI_API_KEY, GEMINI_MODEL, etc.) |
 | `grok` | `grok --output-format streaming-json -p ...` | Authenticates via `grok login` (OAuth); adds `--permission-mode bypassPermissions` by default, set `CODEAGENT_SKIP_PERMISSIONS=false` to disable; optional `XAI_BASE_URL`/`XAI_API_KEY` |
 | `opencode` | `opencode run --format json` | — |

@@ -6,12 +6,6 @@ import (
 	config "codeagent-wrapper/internal/config"
 )
 
-// DeepseekDefaultModel is used when neither --model nor agent config sets one.
-const DeepseekDefaultModel = "deepseek-v4-pro"
-
-// DeepseekSmallModel serves Claude Code's small/fast background calls.
-const DeepseekSmallModel = "deepseek-v4-flash"
-
 // DeepseekWorkerRules is appended to the system prompt so the nested worker
 // implements directly instead of delegating again.
 const DeepseekWorkerRules = "You are a delegated worker. Implement and test the assigned work directly. Do not invoke codeagent, Claude, Codex or other agents. Preserve unrelated changes and report verification results."
@@ -25,15 +19,28 @@ func (DeepseekBackend) Name() string    { return "deepseek" }
 func (DeepseekBackend) Command() string { return "claude" }
 
 // Env points Claude Code at the DeepSeek endpoint. Small/fast background calls
-// are pinned to a DeepSeek model so no request falls back to Claude model names.
+// use the configured small model so no request falls back to Claude model names.
 func (DeepseekBackend) Env(baseURL, apiKey string) map[string]string {
+	return buildDeepseekEnv(baseURL, apiKey, "")
+}
+
+// EnvWithModel is Env with an explicit main model so small_model can fall back
+// to a CLI or agent model that is not stored in the environment or models file.
+func (DeepseekBackend) EnvWithModel(baseURL, apiKey, model string) map[string]string {
+	return buildDeepseekEnv(baseURL, apiKey, model)
+}
+
+func buildDeepseekEnv(baseURL, apiKey, explicitModel string) map[string]string {
 	baseURL = strings.TrimSpace(baseURL)
 	apiKey = strings.TrimSpace(apiKey)
 	env := map[string]string{
 		"CODEAGENT_WORKER":                         "1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-		"ANTHROPIC_DEFAULT_HAIKU_MODEL":            DeepseekSmallModel,
-		"ANTHROPIC_SMALL_FAST_MODEL":               DeepseekSmallModel,
+	}
+	main, _, _ := ResolveModelConfig("deepseek", explicitModel, "")
+	if small := ResolveDeepseekSmallModel(main); small != "" {
+		env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = small
+		env["ANTHROPIC_SMALL_FAST_MODEL"] = small
 	}
 	if baseURL != "" {
 		env["ANTHROPIC_BASE_URL"] = baseURL
@@ -60,11 +67,15 @@ func buildDeepseekArgs(cfg *config.Config, targetArg string) []string {
 		args = append(args, "--dangerously-skip-permissions")
 	}
 
-	model := strings.TrimSpace(cfg.Model)
-	if model == "" {
-		model = DeepseekDefaultModel
+	model, _, err := modelAndEffort("deepseek", cfg)
+	if err != nil {
+		logErrorFn(err.Error())
+		return nil
 	}
-	args = append(args, "--model", model, "--append-system-prompt", DeepseekWorkerRules)
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	args = append(args, "--append-system-prompt", DeepseekWorkerRules)
 
 	if cfg.Mode == "resume" && cfg.SessionID != "" {
 		args = append(args, "-r", cfg.SessionID)
