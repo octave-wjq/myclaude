@@ -21,3 +21,22 @@ func TestBuildSingleConfigResumeMode(t *testing.T) {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 }
+
+func TestBuildSingleConfigEffortAlias(t *testing.T) {
+	opts := &Options{}
+	cmd := &cobra.Command{SilenceErrors: true, SilenceUsage: true, Args: cobra.ArbitraryArgs}
+	AddRootFlags(cmd.Flags(), opts)
+	args := []string{"--effort", "xhigh", "do work", "/tmp/work"}
+	if err := cmd.ParseFlags(args); err != nil {
+		t.Fatalf("ParseFlags() error = %v", err)
+	}
+	args = cmd.Flags().Args()
+
+	cfg, err := BuildSingleConfig(cmd, args, args, opts, viper.New())
+	if err != nil {
+		t.Fatalf("BuildSingleConfig() error = %v", err)
+	}
+	if cfg.ReasoningEffort != "xhigh" {
+		t.Fatalf("--effort alias ignored: %+v", cfg)
+	}
+}

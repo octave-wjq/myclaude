@@ -44,7 +44,44 @@ func ResolveModelConfig(backendName, explicitModel, explicitEffort string) (mode
 	if name == "deepseek" && model == "" && deepseekSmallConfigured() == "" {
 		return "", "", errors.New(DeepseekModelRequiredError)
 	}
-	return model, effort, nil
+	return NormalizeModelID(name, model), effort, nil
+}
+
+// modelAliases maps short, stable names to the latest model id per backend so
+// callers do not have to track version numbers by hand.
+var modelAliases = map[string]map[string]string{
+	"codex": {
+		"gpt":       "gpt-6.2-astra",
+		"astra":     "gpt-6.2-astra",
+		"gpt-astra": "gpt-6.2-astra",
+		"sol":       "gpt-6.2-sol",
+		"gpt-sol":   "gpt-6.2-sol",
+	},
+	"grok": {
+		"grok": "grok-4.7",
+	},
+	"deepseek": {
+		"deepseek": "deepseek-v4-pro",
+		"flash":    "deepseek-flash",
+	},
+}
+
+// NormalizeModelID expands a short alias into the current model id. Unknown
+// names, empty values and provider-qualified ids are returned unchanged.
+func NormalizeModelID(backendName, model string) string {
+	model = strings.TrimSpace(model)
+	if model == "" {
+		return ""
+	}
+	name := strings.ToLower(strings.TrimSpace(backendName))
+	table, ok := modelAliases[name]
+	if !ok || strings.Contains(model, "/") {
+		return model
+	}
+	if id, ok := table[strings.ToLower(model)]; ok {
+		return id
+	}
+	return model
 }
 
 // ResolveDeepseekSmallModel returns the configured small/fast model, or the

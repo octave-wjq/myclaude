@@ -126,7 +126,7 @@ func BuildSingleConfig(cmd *cobra.Command, args []string, rawArgv []string, opts
 		model = strings.TrimSpace(resolvedModel)
 	}
 
-	if cmd.Flags().Changed("reasoning-effort") {
+	if cmd.Flags().Changed("reasoning-effort") || cmd.Flags().Changed("effort") {
 		reasoningEffort = strings.TrimSpace(opts.ReasoningEffort)
 		if reasoningEffort == "" {
 			return nil, fmt.Errorf("--reasoning-effort flag requires a value")

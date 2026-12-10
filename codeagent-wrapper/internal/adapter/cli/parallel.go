@@ -20,7 +20,7 @@ func ExecuteParallelMode[Plan any](cmd *cobra.Command, args []string, opts *Opti
 		return 1
 	}
 
-	if cmd.Flags().Changed("agent") || cmd.Flags().Changed("prompt-file") || cmd.Flags().Changed("reasoning-effort") || cmd.Flags().Changed("skills") {
+	if cmd.Flags().Changed("agent") || cmd.Flags().Changed("prompt-file") || cmd.Flags().Changed("reasoning-effort") || cmd.Flags().Changed("effort") || cmd.Flags().Changed("skills") {
 		WriteParallelModeFlagError(stderrWriter())
 		return 1
 	}

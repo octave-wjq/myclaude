@@ -67,13 +67,16 @@ func buildDeepseekArgs(cfg *config.Config, targetArg string) []string {
 		args = append(args, "--dangerously-skip-permissions")
 	}
 
-	model, _, err := modelAndEffort("deepseek", cfg)
+	model, effort, err := modelAndEffort("deepseek", cfg)
 	if err != nil {
 		logErrorFn(err.Error())
 		return nil
 	}
 	if model != "" {
 		args = append(args, "--model", model)
+	}
+	if effort != "" {
+		args = append(args, "--effort", effort)
 	}
 	args = append(args, "--append-system-prompt", DeepseekWorkerRules)
 

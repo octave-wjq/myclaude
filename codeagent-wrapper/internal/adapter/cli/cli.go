@@ -99,6 +99,7 @@ func AddRootFlags(fs *pflag.FlagSet, opts *Options) {
 	fs.StringVar(&opts.Backend, "backend", "codex", "Backend to use (codex, claude, deepseek, gemini, grok, opencode)")
 	fs.StringVar(&opts.Model, "model", "", "Model override")
 	fs.StringVar(&opts.ReasoningEffort, "reasoning-effort", "", "Reasoning effort (backend-specific)")
+	fs.StringVar(&opts.ReasoningEffort, "effort", "", "Alias for --reasoning-effort")
 	fs.StringVar(&opts.Agent, "agent", "", "Agent preset name (from ~/.codeagent/models.json)")
 	fs.StringVar(&opts.PromptFile, "prompt-file", "", "Prompt file path")
 	fs.StringVar(&opts.Output, "output", "", "Write structured JSON output to file")
